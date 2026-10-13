@@ -1,3 +1,6 @@
+> **This is KetoPilot’s summer 2025 prototype (v1 Preflight), kept unchanged for reference.**
+> KetoPilot development continues as version 2 (codename Liftoff), built at Rice University by our development teams. This repository is archived and read-only. See the [v1 Preflight release](https://github.com/rvru/KetoPilot/releases/tag/v1-preflight).
+
 # KetoPilot 🚀
 
 A sophisticated Flutter application for metabolic health optimization, focused on gram-centric macro tracking and biomarker monitoring for ketogenic therapy.
