@@ -1,9 +1,11 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/themes/app_theme.dart';
 import '../../../../shared/widgets/app_drawer.dart';
+import '../../../../core/database/daos/drift_diet_entry_dao.dart';
 import '../../../food_diary/presentation/widgets/macro_bars_widget.dart';
 import '../widgets/molecule_bars_widget.dart';
 import '../widgets/swipeable_section_widget.dart';
@@ -20,6 +22,57 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   int _selectedIndex = 0;
+  final DriftDietEntryDao _dietEntryDao = DriftDietEntryDao();
+  
+  bool _isLoadingNutrition = true;
+  double _todayCarbs = 0.0;
+  double _todayProtein = 0.0;
+  double _todayFat = 0.0;
+  
+  static const int _userId = 1;
+  final double _carbsLimit = 20.0;
+  final double _proteinGoal = 100.0;
+  final double _fatGoal = 150.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTodaysNutrition();
+  }
+
+  Future<void> _loadTodaysNutrition() async {
+    setState(() {
+      _isLoadingNutrition = true;
+    });
+    
+    try {
+      final now = DateTime.now();
+      final dateStr = now.toIso8601String().split('T')[0];
+      final entries = await _dietEntryDao.getDietEntriesByDate(_userId, dateStr);
+      
+      double carbs = 0.0;
+      double protein = 0.0;
+      double fat = 0.0;
+      
+      for (final entry in entries) {
+        carbs += entry.totalCarbohydrateG;
+        protein += entry.totalProteinG;
+        fat += entry.totalFatG;
+      }
+      
+      setState(() {
+        _todayCarbs = carbs;
+        _todayProtein = protein;
+        _todayFat = fat;
+        _isLoadingNutrition = false;
+      });
+    } catch (e) {
+      debugPrint('Error loading nutrition data: $e');
+      setState(() {
+        _isLoadingNutrition = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,8 +97,7 @@ class _DashboardPageState extends State<DashboardPage> {
       drawer: const AppDrawer(),
       body: RefreshIndicator(
         onRefresh: () async {
-          // TODO: Refresh data
-          await Future.delayed(const Duration(seconds: 1));
+          await _loadTodaysNutrition();
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -65,10 +117,10 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Theme.of(context).shadowColor.withOpacity(0.1),
               blurRadius: 10,
               offset: const Offset(0, -2),
             ),
@@ -86,8 +138,8 @@ class _DashboardPageState extends State<DashboardPage> {
             type: BottomNavigationBarType.fixed,
             backgroundColor: Colors.transparent,
             elevation: 0,
-            selectedItemColor: AppTheme.primaryColor,
-            unselectedItemColor: AppTheme.textSecondaryColor,
+            selectedItemColor: Theme.of(context).colorScheme.primary,
+            unselectedItemColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
             selectedLabelStyle: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -149,9 +201,9 @@ class _DashboardPageState extends State<DashboardPage> {
         onPressed: () {
           context.router.pushNamed('/data-entry');
         },
-        backgroundColor: AppTheme.primaryColor,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         elevation: 4,
-        child: const Icon(Icons.add, color: Colors.white, size: 28),
+        child: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary, size: 28),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
     );
@@ -162,7 +214,14 @@ class _DashboardPageState extends State<DashboardPage> {
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: AppTheme.primaryGradient,
+        gradient: LinearGradient(
+          colors: [
+            Theme.of(context).colorScheme.primary,
+            Theme.of(context).colorScheme.secondary,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -174,12 +233,12 @@ class _DashboardPageState extends State<DashboardPage> {
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Theme.of(context).colorScheme.onPrimary.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(25),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.waving_hand,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onPrimary,
                   size: 24,
                 ),
               ),
@@ -192,7 +251,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       'Good Morning, John!',
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onPrimary,
                             fontWeight: FontWeight.bold,
                           ),
                     ),
@@ -200,7 +259,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     Text(
                       'How are you feeling today?',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.white.withOpacity(0.9),
+                        color: Theme.of(context).colorScheme.onPrimary.withOpacity(0.9),
                       ),
                     ),
                   ],
@@ -244,18 +303,18 @@ class _DashboardPageState extends State<DashboardPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.1),
+        color: Theme.of(context).colorScheme.onPrimary.withOpacity(0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: Colors.white, size: 20),
+          Icon(icon, color: Theme.of(context).colorScheme.onPrimary, size: 20),
           const SizedBox(height: 8),
           Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onPrimary,
               fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
@@ -263,7 +322,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Text(
             subtitle,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.8),
+              color: Theme.of(context).colorScheme.onPrimary.withOpacity(0.8),
               fontSize: 12,
             ),
           ),
@@ -300,7 +359,7 @@ class _DashboardPageState extends State<DashboardPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.analytics, color: AppTheme.primaryColor, size: 24),
+                Icon(Icons.analytics, color: Theme.of(context).colorScheme.primary, size: 24),
                 const SizedBox(width: 12),
                 Text(
                   'Glucose-Ketone Index',
@@ -406,7 +465,7 @@ class _DashboardPageState extends State<DashboardPage> {
             label,
             style: Theme.of(
               context,
-            ).textTheme.bodySmall?.copyWith(color: AppTheme.textSecondaryColor),
+            ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
           ),
         ],
       ),
@@ -438,7 +497,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 icon: Icons.add_circle,
                 title: 'Log Data',
                 subtitle: 'Add glucose & ketones',
-                color: AppTheme.primaryColor,
+                color: Theme.of(context).colorScheme.primary,
                 onTap: () => context.router.pushNamed('/data-entry'),
               ),
               _buildQuickActionCard(
@@ -506,7 +565,7 @@ class _DashboardPageState extends State<DashboardPage> {
               Text(
                 subtitle,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppTheme.textSecondaryColor,
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
                   fontSize: 11,
                 ),
                 maxLines: 2,
@@ -525,17 +584,24 @@ class _DashboardPageState extends State<DashboardPage> {
         // Swipeable Nutrition Section (Daily/Weekly)
         SwipeableSectionWidget(
           title: 'Nutrition',
-          dailyWidget: MacroBarsWidget(
-            carbsGrams: 11.0, // Example values from the slide
-            proteinGrams: 75.0,
-            fatGrams: 50.0,
-            carbsLimit: 20.0, // Using new parameter names
-            proteinGoal: 80.0,
-            fatGoal: 45.0,
-            maxBarHeight: 120.0,
-            showTargetLines: true,
-            showValues: true,
-          ),
+          dailyWidget: _isLoadingNutrition
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(40.0),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              : MacroBarsWidget(
+                  carbsGrams: _todayCarbs,
+                  proteinGrams: _todayProtein,
+                  fatGrams: _todayFat,
+                  carbsLimit: _carbsLimit,
+                  proteinGoal: _proteinGoal,
+                  fatGoal: _fatGoal,
+                  maxBarHeight: 120.0,
+                  showTargetLines: true,
+                  showValues: true,
+                ),
           weeklyWidget: const WeeklyNutritionWidget(),
           actionText: 'Food Diary',
           onActionTap: () => context.router.pushNamed('/food-diary'),
@@ -656,7 +722,7 @@ class _DashboardPageState extends State<DashboardPage> {
             Text(
               title,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppTheme.textSecondaryColor,
+                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
               ),
             ),
             const SizedBox(height: 4),
@@ -736,8 +802,8 @@ class _DashboardPageState extends State<DashboardPage> {
           child: Center(
             child: Text(
               gki.toStringAsFixed(1),
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onPrimary,
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
               ),
@@ -754,7 +820,7 @@ class _DashboardPageState extends State<DashboardPage> {
           'Glucose: ${glucose.toStringAsFixed(0)} mg/dL • Ketones: ${ketones.toStringAsFixed(1)} mmol/L',
           style: Theme.of(
             context,
-          ).textTheme.bodyMedium?.copyWith(color: AppTheme.textSecondaryColor),
+          ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
         ),
         trailing: Icon(
           gki <= 3.0 ? Icons.check_circle : Icons.info,
@@ -786,12 +852,12 @@ class _DashboardPageState extends State<DashboardPage> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryColor.withOpacity(0.1),
+                      color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(24),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.school,
-                      color: AppTheme.primaryColor,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -808,14 +874,14 @@ class _DashboardPageState extends State<DashboardPage> {
                         Text(
                           'Learn how to interpret your glucose-ketone index for optimal health.',
                           style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: AppTheme.textSecondaryColor),
+                              ?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.arrow_forward_ios,
-                    color: AppTheme.textTertiaryColor,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                     size: 16,
                   ),
                 ],
@@ -836,7 +902,7 @@ class _DashboardPageState extends State<DashboardPage> {
         context.router.pushNamed('/food-diary');
         break;
       case 2:
-        // TODO: Navigate to trends/analytics
+        context.router.pushNamed('/trends');
         break;
       case 3:
         context.router.pushNamed('/settings');
